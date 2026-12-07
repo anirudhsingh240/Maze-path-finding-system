@@ -1,323 +1,198 @@
 
 #include <stdio.h>
-#include <stdlib.h>
 
-#define MAX 100
+#define N 10
 
-// Adjacency List Node
-struct Node {
-    int vertex;
-    struct Node *next;
-};
+int maze[N][N], rows, cols;
+int visited[N][N], parent[N][N];
 
-// Graph
-struct Graph {
-    struct Node *head[MAX];
-};
+int dr[] = {0, 1, 0, -1};
+int dc[] = {1, 0, -1, 0};
 
-// Queue for BFS
-struct Queue {
-    int data[MAX];
-    int front;
-    int rear;
-};
+// Print path and return total steps
+int printPath(int r, int c) {
+    int steps = 0;
 
-// Global variables
-int maze[10][10];
-int rows, cols;
-struct Graph graph;
+    if (parent[r][c] != -1) {
+        int p = parent[r][c];
+        steps = printPath(p / cols, p % cols) + 1;
+        printf(" -> ");
+    }
 
-// Add edge in graph
-void addEdge(int u, int v) {
-    struct Node *newNode = malloc(sizeof(struct Node));
-
-    newNode->vertex = v;
-    newNode->next = graph.head[u];
-    graph.head[u] = newNode;
+    printf("(%d,%d)", r, c);
+    return steps;
 }
 
-// Create graph from maze
-void createGraph() {
-    int dr[] = {0, 1};
-    int dc[] = {1, 0};
-
-    for (int i = 0; i < rows * cols; i++)
-        graph.head[i] = NULL;
-
-    for (int r = 0; r < rows; r++) {
-        for (int c = 0; c < cols; c++) {
-
-            if (maze[r][c] == 1)
-                continue;
-
-            int u = r * cols + c;
-
-            for (int k = 0; k < 2; k++) {
-                int nr = r + dr[k];
-                int nc = c + dc[k];
-
-                if (nr < rows && nc < cols &&
-                        maze[nr][nc] == 0) {
-
-                    int v = nr * cols + nc;
-
-                    addEdge(u, v);
-                    addEdge(v, u);
-                }
-            }
+// Reset visited and parent arrays
+void reset() {
+    for (int i = 0; i < rows; i++)
+        for (int j = 0; j < cols; j++) {
+            visited[i][j] = 0;
+            parent[i][j] = -1;
         }
-    }
 }
 
-// Initialize queue
-void initQueue(struct Queue *q) {
-    q->front = 0;
-    q->rear = -1;
-}
+// BFS - Shortest Path
+void BFS(int sr, int sc, int er, int ec) {
+    int q[N * N][2], front = 0, rear = 0;
 
-// Check empty queue
-int isEmpty(struct Queue *q) {
-    return q->front > q->rear;
-}
+    reset();
 
-// Insert element
-void enqueue(struct Queue *q, int value) {
-    if (q->rear < MAX - 1)
-        q->data[++q->rear] = value;
-}
+    q[rear][0] = sr;
+    q[rear++][1] = sc;
+    visited[sr][sc] = 1;
 
-// Delete element
-int dequeue(struct Queue *q) {
-    return q->data[q->front++];
-}
+    while (front < rear) {
+        int r = q[front][0];
+        int c = q[front++][1];
 
-// Print path using parent array
-void printPath(int parent[], int end) {
-    int path[MAX];
-    int count = 0;
-
-    int current = end;
-
-    while (current != -1) {
-        path[count++] = current;
-        current = parent[current];
-    }
-
-    printf("\nPath: ");
-
-    for (int i = count - 1; i >= 0; i--) {
-        int r = path[i] / cols;
-        int c = path[i] % cols;
-
-        printf("(%d,%d)", r, c);
-
-        if (i > 0)
-            printf(" -> ");
-    }
-
-    printf("\nTotal Steps: %d\n", count - 1);
-}
-
-// BFS Algorithm
-void BFS(int start, int end) {
-    int visited[MAX] = {0};
-    int parent[MAX];
-
-    for (int i = 0; i < MAX; i++)
-        parent[i] = -1;
-
-    struct Queue q;
-    initQueue(&q);
-
-    visited[start] = 1;
-    enqueue(&q, start);
-
-    while (!isEmpty(&q)) {
-        int current = dequeue(&q);
-
-        if (current == end) {
-            printf("\nBFS: Shortest path found!");
-            printPath(parent, end);
+        if (r == er && c == ec) {
+            printf("\nBFS: Shortest Path Found\nPath: ");
+            int steps = printPath(er, ec);
+            printf("\nTotal Steps: %d\n", steps);
             return;
         }
 
-        struct Node *temp = graph.head[current];
+        for (int k = 0; k < 4; k++) {
+            int nr = r + dr[k];
+            int nc = c + dc[k];
 
-        while (temp != NULL) {
-            int next = temp->vertex;
+            if (nr >= 0 && nr < rows &&
+                nc >= 0 && nc < cols &&
+                maze[nr][nc] == 0 && !visited[nr][nc]) {
 
-            if (!visited[next]) {
-                visited[next] = 1;
-                parent[next] = current;
-                enqueue(&q, next);
+                visited[nr][nc] = 1;
+                parent[nr][nc] = r * cols + c;
+
+                q[rear][0] = nr;
+                q[rear++][1] = nc;
             }
-
-            temp = temp->next;
         }
     }
 
-    printf("\nBFS: No path found!\n");
+    printf("\nBFS: No Path Found!\n");
 }
 
-// DFS Algorithm
-int DFS_Util(int current, int end,
-             int visited[], int parent[]) {
+// DFS - Recursive Search
+int DFS(int r, int c, int er, int ec) {
+    visited[r][c] = 1;
 
-    visited[current] = 1;
-
-    if (current == end)
+    if (r == er && c == ec)
         return 1;
 
-    struct Node *temp = graph.head[current];
+    for (int k = 0; k < 4; k++) {
+        int nr = r + dr[k];
+        int nc = c + dc[k];
 
-    while (temp != NULL) {
-        int next = temp->vertex;
+        if (nr >= 0 && nr < rows &&
+            nc >= 0 && nc < cols &&
+            maze[nr][nc] == 0 && !visited[nr][nc]) {
 
-        if (!visited[next]) {
-            parent[next] = current;
+            parent[nr][nc] = r * cols + c;
 
-            if (DFS_Util(next, end, visited, parent))
+            if (DFS(nr, nc, er, ec))
                 return 1;
         }
-
-        temp = temp->next;
     }
 
     return 0;
 }
 
-void DFS(int start, int end) {
-    int visited[MAX] = {0};
-    int parent[MAX];
+// Run DFS
+void runDFS(int sr, int sc, int er, int ec) {
+    reset();
 
-    for (int i = 0; i < MAX; i++)
-        parent[i] = -1;
-
-    if (DFS_Util(start, end, visited, parent)) {
-        printf("\nDFS: Path found!");
-        printPath(parent, end);
+    if (DFS(sr, sc, er, ec)) {
+        printf("\nDFS: Path Found\nPath: ");
+        int steps = printPath(er, ec);
+        printf("\nTotal Steps: %d\n", steps);
     } else {
-        printf("\nDFS: No path found!\n");
+        printf("\nDFS: No Path Found!\n");
     }
 }
 
-// Display maze
-void displayMaze() {
-    printf("\nMaze:\n");
-
-    for (int i = 0; i < rows; i++) {
-        for (int j = 0; j < cols; j++) {
-            printf("%d ", maze[i][j]);
-        }
-        printf("\n");
-    }
-}
-
-// Free graph memory
-void freeGraph() {
-    for (int i = 0; i < rows * cols; i++) {
-        struct Node *temp = graph.head[i];
-
-        while (temp != NULL) {
-            struct Node *next = temp->next;
-            free(temp);
-            temp = next;
-        }
-
-        graph.head[i] = NULL;
-    }
-}
-
-// Main function
+// Main Function
 int main() {
-    int sr, sc, er, ec;
-    int choice;
+    int sr, sc, er, ec, choice;
 
     printf("===== MAZE PATH FINDING SYSTEM =====\n");
 
-    printf("\nEnter rows and columns (max 10): ");
-    scanf("%d %d", &rows, &cols);
-
-    if (rows < 1 || rows > 10 ||
-            cols < 1 || cols > 10) {
+    printf("Enter rows and columns: ");
+    if (scanf("%d%d", &rows, &cols) != 2 ||
+        rows < 1 || rows > N || cols < 1 || cols > N) {
         printf("Invalid maze size!\n");
         return 0;
     }
 
-    printf("\nEnter maze (0 = Path, 1 = Wall):\n");
+    printf("Enter maze (0=Path, 1=Wall):\n");
 
     for (int i = 0; i < rows; i++) {
         for (int j = 0; j < cols; j++) {
-            scanf("%d", &maze[i][j]);
-
-            if (maze[i][j] != 0 && maze[i][j] != 1) {
+            if (scanf("%d", &maze[i][j]) != 1 ||
+                (maze[i][j] != 0 && maze[i][j] != 1)) {
                 printf("Invalid maze value!\n");
                 return 0;
             }
         }
     }
 
-    displayMaze();
+    printf("\nMaze:\n");
+    for (int i = 0; i < rows; i++) {
+        for (int j = 0; j < cols; j++)
+            printf("%d ", maze[i][j]);
+        printf("\n");
+    }
 
-    printf("\nEnter starting position (row col): ");
-    scanf("%d %d", &sr, &sc);
-
-    printf("Enter ending position (row col): ");
-    scanf("%d %d", &er, &ec);
-
-    if (sr < 0 || sr >= rows ||
-            sc < 0 || sc >= cols ||
-            er < 0 || er >= rows ||
-            ec < 0 || ec >= cols) {
-        printf("Invalid coordinates!\n");
+    printf("Enter start position (row col): ");
+    if (scanf("%d%d", &sr, &sc) != 2) {
+        printf("Invalid input!\n");
         return 0;
     }
 
-    if (maze[sr][sc] == 1 || maze[er][ec] == 1) {
-        printf("Start or destination is blocked!\n");
+    printf("Enter end position (row col): ");
+    if (scanf("%d%d", &er, &ec) != 2) {
+        printf("Invalid input!\n");
         return 0;
     }
 
-    int start = sr * cols + sc;
-    int end = er * cols + ec;
-
-    createGraph();
+    if (sr < 0 || sr >= rows || sc < 0 || sc >= cols ||
+        er < 0 || er >= rows || ec < 0 || ec >= cols ||
+        maze[sr][sc] == 1 || maze[er][ec] == 1) {
+        printf("Invalid or blocked position!\n");
+        return 0;
+    }
 
     do {
         printf("\n===== MENU =====\n");
-        printf("1. Find Path using BFS\n");
-        printf("2. Find Path using DFS\n");
-        printf("3. Find Path using Both\n");
-        printf("4. Exit\n");
+        printf("1. BFS\n2. DFS\n3. Both\n4. Exit\n");
+        printf("Enter choice: ");
 
-        printf("\nEnter your choice: ");
-        scanf("%d", &choice);
+        if (scanf("%d", &choice) != 1)
+            return 0;
 
         switch (choice) {
-        case 1:
-            BFS(start, end);
-            break;
+            case 1:
+                BFS(sr, sc, er, ec);
+                break;
 
-        case 2:
-            DFS(start, end);
-            break;
+            case 2:
+                runDFS(sr, sc, er, ec);
+                break;
 
-        case 3:
-            BFS(start, end);
-            DFS(start, end);
-            break;
+            case 3:
+                BFS(sr, sc, er, ec);
+                runDFS(sr, sc, er, ec);
+                break;
 
-        case 4:
-            printf("\nThank you for using the system!\n");
-            break;
+            case 4:
+                printf("Thank you!\n");
+                break;
 
-        default:
-            printf("\nInvalid choice!\n");
+            default:
+                printf("Invalid choice!\n");
         }
 
     } while (choice != 4);
-
-    freeGraph();
 
     return 0;
 }
